@@ -79,4 +79,4 @@ npm run test:e2e
 
 ## In-memory limitation
 
-Creates, updates, and notes exist only in the running Node.js process. A restart or new serverless instance clears them.
+The server store is in memory and resets when that process restarts. On Vercel, create and the next page can hit different servers, so this browser also keeps tickets you create or update in a `helpdesk-demo` cookie. That cookie is not a database: another browser, or clearing site data, will not see those tickets.

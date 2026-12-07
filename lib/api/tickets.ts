@@ -37,6 +37,7 @@ async function request<T>(
 ): Promise<T> {
   const response = await fetch(input, {
     ...init,
+    credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
       ...(init?.headers ?? {}),

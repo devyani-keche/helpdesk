@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
 import { filterTickets } from "@/lib/tickets/filter";
+import {
+  mergeTickets,
+  readSnapshotFromHeader,
+  snapshotValue,
+  upsertTicket,
+  DEMO_COOKIE,
+} from "@/lib/tickets/demoCookie";
 import { createTicket, listTickets } from "@/lib/tickets/store";
 import {
   isTicketPriority,
@@ -26,7 +33,12 @@ export async function GET(request: Request) {
       ? priorityParam
       : "all";
 
-  const tickets = filterTickets(listTickets(), { search, status, priority });
+  const snapshot = readSnapshotFromHeader(request.headers.get("cookie"));
+  const tickets = filterTickets(mergeTickets(listTickets(), snapshot), {
+    search,
+    status,
+    priority,
+  });
   return NextResponse.json({ tickets });
 }
 
@@ -50,5 +62,16 @@ export async function POST(request: Request) {
   }
 
   const ticket = createTicket(result.data);
-  return NextResponse.json({ ticket }, { status: 201 });
+  const snapshot = upsertTicket(
+    readSnapshotFromHeader(request.headers.get("cookie")),
+    ticket,
+    [],
+  );
+  const response = NextResponse.json({ ticket }, { status: 201 });
+  response.cookies.set(DEMO_COOKIE, snapshotValue(snapshot), {
+    path: "/",
+    maxAge: 60 * 60 * 24,
+    sameSite: "lax",
+  });
+  return response;
 }
