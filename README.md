@@ -1,36 +1,82 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# HelpDesk
 
-## Getting Started
+Internal support-ticket demo with **two workspaces**:
 
-First, run the development server:
+- **Requester portal** (`/portal`): employees file and track only their own tickets.
+- **Agent console** (`/admin`): support staff see the full queue, filter, and update status.
+
+The home page (`/`) is a demo role picker. There is **no real login**. Ticket data lives in memory on the Next.js server and **resets when the server restarts**.
+
+## Setup
 
 ```bash
+cd helpdesk
+npm install
+npx playwright install chromium
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). Choose requester or agent.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the App Router dev server |
+| `npm run build` | Production build |
+| `npm start` | Serve the production build |
+| `npm run lint` | Next.js ESLint |
+| `npm test` | Jest + React Testing Library |
+| `npm run test:e2e` | Playwright workflow |
 
-## Learn More
+```bash
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Architecture
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Layer | Role |
+| --- | --- |
+| Next.js App Router | Routes, SSR for portal/admin/detail, Node.js Route Handlers |
+| In-memory store | Tickets and notes. Not durable. |
+| TanStack React Query | Server data and mutations |
+| Redux Toolkit | Client UI only: search/filters, demo role, toasts |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+**Server-rendered:** admin, portal, and ticket detail prefetch tickets on the server.
 
-## Deploy on Vercel
+**Client interaction:** role picker, filters, clickable summary cards, quick status actions, create form, notes.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Screens
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Path | Audience |
+| --- | --- |
+| `/` | Choose requester or agent (demo) |
+| `/portal` | User side: my tickets, progress, new request |
+| `/admin` | Agent side: full queue, filters, inline status |
+| `/tickets/new` | Create a ticket |
+| `/tickets/[id]` | Details; agents can change status/priority; both can add notes |
+
+## API (BFF)
+
+| Method | Route | Behaviour |
+| --- | --- | --- |
+| `GET` | `/api/tickets` | List tickets. Optional `search`, `status`, `priority` |
+| `GET` | `/api/tickets/[id]` | Ticket plus notes, or `404` |
+| `POST` | `/api/tickets` | Create ticket |
+| `PATCH` | `/api/tickets/[id]` | Update status and/or priority |
+| `POST` | `/api/tickets/[id]/notes` | Add a conversation note |
+
+## Tests
+
+| Test | What it verifies |
+| --- | --- |
+| `__tests__/filterTickets.test.ts` | Filtering and status counts |
+| `__tests__/TicketTable.test.tsx` | Ticket titles render |
+| `__tests__/CreateTicketForm.test.tsx` | Required-field messages |
+| `e2e/create-ticket.spec.ts` | Home → requester portal → create ticket → detail |
+
+## In-memory limitation
+
+Creates, updates, and notes exist only in the running Node.js process. A restart or new serverless instance clears them.
